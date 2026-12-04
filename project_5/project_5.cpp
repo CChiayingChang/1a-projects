@@ -249,43 +249,44 @@ std::size_t Set::insert (int const array [], std::size_t const begin, std::size_
 }
 
 // // Remove the item from the set and return the number of items removed.
+//////////////////////////////////////need to deallocate memory???????????///////////
 std::size_t Set::erase (int const &item) {
   Node *address {find (item)};//finds address of item
   if (address==nullptr) {
-    delete address;
-    address=nullptr;
     return 0;//return 0 if it's not in the set
   }
   if (address==p_head_) {
     popfront ();//if the value is the first node just popfront
-    // delete address;
-    address=nullptr;
     return 1;
   }
-  Node *index {p_head_};
   Node *before_address {p_head_};
   // //this will find address of the node before the node to be removed
-  while (before_address->next_!=address->next_) {
+  while (before_address->next_!=address) {
     before_address=before_address->next_;
   }
   before_address->next_=address->next_;
-  // delete address;
-  address=nullptr;
   return 1;
 }
 
 // Move any items from 'other', whose values do not appear in 'this', to 'this'.
 // Leave any items that already appear in both sets, in both sets.
-// std::size_t Set::merge (Set &other) {
-//   std::size_t num_move {};
-//   for (Node *index {other.p_head_}; index->next_!=nullptr; index=index->next_) {//loops through other
-//     if (other.find (index->value_)!=find (index->value_)) {//if it is not in this one
-
-//       num_move++;
-//     }
-//   }
-//   return num_move;
-// }
+std::size_t Set::merge (Set &other) {
+  std::size_t num_move {};
+  for (Node *index {other.p_head_}; index->next_!=nullptr; index=index->next_) {//loops through other
+    if (other.find (index->value_)!=find (index->value_)) {//if it is not in this one
+      Node *temp {p_head_};//stores the address of 1st node (this)
+      Node *other_before {other.p_head_};
+    //   //find address of node before value to be removed
+      while (other_before->next_!=index && other_before->next_!=nullptr) other_before=other_before->next_;
+      temp=index;//p_head (this) stores address of node to be moved
+      // p_head_=temp;
+      other_before->next_=index->next_;//in other, removes the node with the value
+      index->next_ = temp;//closes the loop
+      num_move++;
+    }
+  }
+  return num_move;
+}
 
 // // Set operations (Automatic Assigment)
 // Set Set &operator|=( Set const &other ) {// union 
@@ -374,15 +375,10 @@ Node *Node::next () const{
 int main() {
   Set a {1,3, 5, 2, 4, 8, 5, 3, 1};//the last item will be the first node
   // This should print '6'
-  std::cout << a.size() << std::endl;
-  // std::cout<<a.head ()<<std::endl;
-  // std::cout<<my_data_1.find (5)<<std::endl;
-  // std::cout<<my_data_1.find (10)<<std::endl;
-  std::cout<<a.erase (1)<<std::endl;
-  std::cout << a.size() << std::endl;
   std::cout<<a<<std::endl;
-  // This should print '0' ('false')
-  // std::cout << a.empty() << std::endl;
-
+  Set b {12, 13, 14};
+  std::cout<<b<<std::endl;
+  std::cout<<a.merge (b);
+  // std::cout<<a<<std::endl;
   return 0;
 }
