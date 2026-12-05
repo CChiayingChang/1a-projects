@@ -102,7 +102,6 @@ class Set {
   friend std::ostream &operator<<( std::ostream &out, Set const &rhs );
 };
 
-
 class Node {
   public:
     Node( int new_value, Node *new_next );
@@ -168,7 +167,6 @@ std::size_t Set::size () const {
 
 // Find the value item in the set - Return the address of the node if found, and nullptr otherwise.
 Node *Set::find (int const &item) const {
-  int counter {};
   if (p_head_==nullptr) return nullptr;
   Node *search {p_head_};
   while (search!=nullptr && search->value_!=item) {//stops before the node containing value so it stores the address
@@ -222,6 +220,7 @@ Set::Set (Set &&orig) ://move constructor/
 Set &Set::operator=(Set const &rhs) {//assignment operator
   if (this==&rhs)return *this;
   clear ();
+  if (rhs.p_head_==nullptr) return *this;//if other is empty just return empty
   Node *ptr {rhs.p_head_};
   for (; ptr->next_!=nullptr; ptr=ptr->next_) {//does not copy the last value
     insert (ptr->value_);
@@ -264,94 +263,197 @@ std::size_t Set::erase (int const &item) {
   while (before_address->next_!=address) {
     before_address=before_address->next_;
   }
+  Node *temp {address};//stores address of address temporarily so no leaked memory
   before_address->next_=address->next_;
+  delete address;
+  address=nullptr;
   return 1;
 }
 
 // Move any items from 'other', whose values do not appear in 'this', to 'this'.
-// Leave any items that already appear in both sets, in both sets.
+// Leave any items that already appear in both sets, in both sets. adds to front of list
 std::size_t Set::merge (Set &other) {
-  std::size_t num_move {};
-  for (Node *index {other.p_head_}; index->next_!=nullptr; index=index->next_) {//loops through other
-    if (other.find (index->value_)!=find (index->value_)) {//if it is not in this one
-      Node *temp {p_head_};//stores the address of 1st node (this)
-      Node *other_before {other.p_head_};
-    //   //find address of node before value to be removed
-      while (other_before->next_!=index && other_before->next_!=nullptr) other_before=other_before->next_;
-      temp=index;//p_head (this) stores address of node to be moved
-      // p_head_=temp;
-      other_before->next_=index->next_;//in other, removes the node with the value
-      index->next_ = temp;//closes the loop
-      num_move++;
-    }
+  if (other.p_head_==p_head_) {//if you call it on itself
+    return 0;
   }
-  return num_move;
+  std::size_t num_move {};
+  if (other.empty ()==true) return 0;//if the one you're trying to add on is 0 nothing happens
+  else if (empty()==true) {//if this one is empty
+    std::swap (p_head_, other.p_head_);//just swap the two
+    return size ();
+  } else { 
+    Node *index {other.p_head_};
+    while (index!=nullptr) {//loops through (other)
+      if (other.size ()==1 && find (index->value_)==nullptr) {//if theres only 1 more node left in (other)
+        Node *p_head_old_{p_head_};
+        p_head_=index;
+        index->next_=p_head_old_;
+        p_head_old_=nullptr;
+        other.p_head_=nullptr;
+        num_move++;
+        return num_move;
+      }
+      Node *temp {index};//the current node we will work with
+      //have separate variables for one were working with and next one we will work with cause we might move (other) node to (this), and then it will
+      //loop through (this) when we do index=index->next_, but we want it to loop through (other)
+      index=index->next_;//increments to address of the next node we will test
+      if (find (temp->value_)==nullptr) {//if it is not in (this) then start moving nodes
+        Node *p_head_old_ {p_head_};//temp stores the address of 1st node (this)
+        if (temp==other.p_head_) {//if the object you want to move is the first node of (other)->deals with other.p_head_
+          p_head_=temp;
+          other.p_head_=temp->next_;//other skips over the node to be moved
+          temp->next_=p_head_old_;
+          p_head_old_=nullptr;
+          num_move++;
+        } else {
+          Node *other_before {other.p_head_};
+        //  //find address of node before value to be removed (other)
+          while (other_before->next_!=temp) other_before=other_before->next_;
+          p_head_=temp;//p_head (this) stores address of node to be moved (other)
+          other_before->next_=index;//in (other), removes the node with the value
+          temp->next_ = p_head_old_;//closes the loop
+          p_head_old_=nullptr;
+          num_move++;
+        }
+      }
+    }
+    return num_move;
+  }
 }
 
 // // Set operations (Automatic Assigment)
-// Set Set &operator|=( Set const &other ) {// union 
-//   return *this;
-// }
-// Set Set &operator&=( Set const &other ) { // intersection
-//   return *this;
-// }
-// Set Set &operatorˆ=( Set const &other ){ // symmetric difference
-//   return this;
-// }
-// Set Set &operator-=( Set const &other ) { // minus
+Set &Set::operator|=( Set const &other ) {// union
+  if (other.p_head_==p_head_) return *this;//if you call it on itself
+  //whatever that is in other that isnt in this is copied into this 
+  Node *ptr {other.p_head_};
+  if (ptr==nullptr) return *this;//if other is empty
+  for (; ptr->next_!=nullptr; ptr=ptr->next_) {//does not deal with last node
+    insert (ptr->value_);
+  }
+  insert (ptr->value_);//deals with last node
+  return *this;
+}
 
-// }
+Set &Set::operator&=( Set const &other ) { // intersection
+  //erases everything in (this) that isnt in other
+  if (other.p_head_==p_head_) return *this; //do nothign if you call it on itself
+  Node *ptr {p_head_};
+  if (ptr==nullptr) return *this;//if (this) is empty do nothing
+  while (ptr->next_!=nullptr) {//doesn't deal with the last node
+    Node *temp {ptr};//stores the value of the ptr
+    ptr=ptr->next_;//increments this first so you dont delete the pointer we're working with
+    if (other.find (temp->value_)==nullptr) {//if the value in (this) is not in (other)
+      erase (temp->value_);
+    }
+  }
+  //deals with the last node
+  if (other.find (ptr->value_)==nullptr) erase (ptr->value_);
+  return *this;
+}
+
+Set &Set::operator^=( Set const &other ){ // symmetric difference
+  //only keeps the ones that are unique to both
+  if (other.p_head_==p_head_) {//if you call it on itself, it becomes empty
+    clear ();
+    return *this;
+  }
+  if (other.empty ()==true) return *this;
+  Node *ptr {other.p_head_};
+  for (; ptr->next_!=nullptr; ptr=ptr->next_) {//does not deal with last node
+    if (find (ptr->value_)!=nullptr) {//if the value is in both sets
+      erase (ptr->value_);
+    } else {
+      insert (ptr->value_);
+    }
+  }
+  //deals with last node
+  if (find (ptr->value_)!=nullptr) {//if the value is in both sets
+      erase (ptr->value_);
+    } else {
+      insert (ptr->value_);
+    }
+  return *this;
+}
+
+Set &Set::operator-=( Set const &other ) { // minus
+  //erases all the nodes in (other) that are in (this)
+  if (other.p_head_==p_head_) {//if you call it on itself
+    clear ();
+    return *this;
+  }
+  if (other.empty()==true) return *this;
+  Node *ptr {other.p_head_};
+  for (; ptr->next_!=nullptr; ptr=ptr->next_) {//does not deal with last node
+    if (find (ptr->value_)!=nullptr) {//if the node in (other) is in (this)
+      erase (ptr->value_);
+    }
+  }
+  //deals with last node
+  if (find (ptr->value_)!=nullptr) {//if the node in (other) is in (this)
+    erase (ptr->value_);
+  }
+  return *this;
+}
+
 // // Set operations (Binary)
-// Set Set operator|( Set const &other ) const { // union
-// }
-// Set operator&( Set const &other ) const { // intersection
-// }
-// Set Set operatorˆ( Set const &other ) const { // symmetric difference
-// }
-// Set Set operator-( Set const &other ) const { // minus
-// }
-// // Returns 'true' if 'this' set is a
-// // superset of 'other' set; that is,
-// // all entries in the 'other' set are
-// // also in this set.
-// bool Set::operator>=( Set const &other ) const {
+Set Set::operator|( Set const &other ) const { // union
+  Set temp {*this};//create copy
+  temp|=other;
+  return temp;
+}
+Set Set::operator&( Set const &other ) const { // intersection
+  Set temp {*this};//creat copy
+  temp&=other;
+  return temp;
+}
+Set Set::operator^( Set const &other ) const { // symmetric difference
+  Set temp {*this};//copy
+  temp^=other;
+  return temp;
+}
+Set Set::operator-( Set const &other ) const { // minus
+  Set temp {*this};//create copy
+  temp-=other;
+  return temp;
+}
 
-// }
+//bool operators
+// Returns 'true' if 'this' set is a superset of 'other' set; that is,
+// all entries in the 'other' set are also in this set.
+bool Set::operator>=( Set const &other ) const {//superset
+  if (other.p_head_==p_head_) return true;//if you call it on itself
+  if (other.size()==0 && size ()==0) return true;//if both are empty, true
+  if (other.size()==0 && size ()!=0) return true;
+  if (other.size ()!=0 && size()==0) return false;
+  Node *ptr{other.p_head_};
+  for (; ptr->next_!=nullptr; ptr=ptr->next_) {//doesnt deal with the last node
+    if (find (ptr->value_)==nullptr) return false;//if you dont find it return false
+  }
+  if (find (ptr->value_)==nullptr) return false;//deals with last node
+  return true;
+}
+
 // // A superset but not equal to.
-// bool Set::operator>( Set const &other ) const {
-
-// }
+bool Set::operator>( Set const &other ) const {
+  //if other is a subset and they are not equal
+  if (*this>=other && other.size()!=size ()) return true;
+  else return false;
+}
 // // Is 'this' a subset of the other set?
-// bool Set::operator<=( Set const &other ) const {
-
-// }
+bool Set::operator<=( Set const &other ) const {
+  return other>=*this;
+}
 // // A subset but not equal to.
-// bool Set::operator<( Set const &other ) const {
-
-// }
-// bool Set::operator==( Set const &other ) const {
-
-// }
-// bool Set::operator!=( Set const &other ) const {
-
-// }
-
-// bool Set::empty () const {
-//   return false;
-// }
-
-// std::size_t size() const {
-//   return 0;
-// }
-
-// Node *find () const {
-//   return nullptr;
-// }
-
-// Set Set::operator | (Set const &other) const {
-//   Set result {};
-//   return result;
-// }
+bool Set::operator<( Set const &other ) const {
+  return other>*this;
+}
+bool Set::operator==( Set const &other ) const {
+  if (other>=*this && *this>=other) return true;
+  else return false;
+}
+bool Set::operator!=( Set const &other ) const {
+  return !(*this==other);
+}
 
 Node *Set::head () {
   return p_head_;
@@ -373,12 +475,5 @@ Node *Node::next () const{
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 
 int main() {
-  Set a {1,3, 5, 2, 4, 8, 5, 3, 1};//the last item will be the first node
-  // This should print '6'
-  std::cout<<a<<std::endl;
-  Set b {12, 13, 14};
-  std::cout<<b<<std::endl;
-  std::cout<<a.merge (b);
-  // std::cout<<a<<std::endl;
   return 0;
 }
